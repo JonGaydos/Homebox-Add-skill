@@ -1,0 +1,158 @@
+---
+name: homebox-add
+description: Add an item to a self-hosted Homebox inventory from an attached receipt, photo, or product URL. Use when the user wants to add, enter, log, or catalog something in Homebox, or invokes /homebox-add. Handles duplicate checking, field extraction, product photo sourcing, receipt attachment, and verification.
+argument-hint: "[product URL or file path or description] (optional if a receipt/photo is attached)"
+---
+
+# Add an item to Homebox
+
+Self-contained operational procedure for adding items to a Homebox
+instance through its API. See the Connection section for setup.
+
+## Inputs
+
+The user will supply some mix of:
+
+- an attached **receipt** (PDF or image) — read it for model, price, date, vendor, serial
+- an attached **photo** of the item, its box label, or its device plate
+- a **product URL** (retailer or manufacturer page)
+- a plain description
+
+Any of these alone is enough to proceed. Never block waiting for the rest.
+
+**How the input arrives.** Anything typed after `/homebox-add` is available as
+`$ARGUMENTS` (and `$0`, `$1`, ... positionally). A file attached in the same
+message is surfaced as a real path on disk, usually under the user's Downloads
+folder, and is normally already read into the conversation. If for any reason
+the attachment content is not present, locate it and read it:
+
+```bash
+ls -t ~/Downloads/*.pdf ~/Downloads/*.jpg ~/Downloads/*.png 2>/dev/null | head -5
+```
+
+Then confirm the file you picked matches what the user described before using it.
+Never assume the newest download is the right one without checking its contents.
+
+## Procedure
+
+### 1. Extract what you can
+
+Read every attachment with the Read tool. PDFs and images both render. Pull:
+model number, serial, price actually paid, order date, vendor, order number,
+UPC, and variant details (size, colour, capacity).
+
+If a product URL is given, fetch it for the model number and specs. If no
+product URL is given, search the web for the extracted model number to confirm
+the make, official product name, and specs, and to fill `description` and
+`notes`.
+
+### 2. Check for a duplicate before creating anything
+
+```bash
+KEY=$(cat ~/.claude/homebox.key)
+curl -s -H "Authorization: Bearer $KEY" \
+  "http://192.168.1.100:3100/api/v1/entities?q=<model-or-name>"
+```
+
+Search the **model number**, not just the name. If a plausible match exists, stop
+and tell the user what you found. Ask whether to update it or add a second unit.
+Do not silently create a duplicate.
+
+### 3. Pick a location
+
+Use the existing location tree; list it or ask the user where the item lives.
+Do not invent a new location for one item. Get a location ID by reading it off
+any item already stored there:
+
+```bash
+curl -s -H "Authorization: Bearer $KEY" \
+  "http://192.168.1.100:3100/api/v1/assets/<any-existing-asset-id>" | python -c "import json,sys; print(json.load(sys.stdin)['items'][0]['parent'])"
+```
+
+### 4. Source a product photo
+
+Unless the user attached a usable photo of the actual item, find an official
+product render. Manufacturer CDNs are most reliable; some retailers return 403
+to automated fetches. For anything non-trivial, dispatch a subagent to find and
+verify it.
+
+**View the image with the Read tool before uploading.** Confirm it is the right
+product, variant, and colour. Wrong-variant stock photos are a recurring problem.
+
+### 5. Create, then fill
+
+`POST /entities` accepts only `name`, `entityTypeId`, `parentId`, `quantity`.
+Everything else needs a follow-up PUT. The asset ID is assigned automatically —
+never choose one.
+
+Use `homebox.py`, the sibling file next to this SKILL.md. It encodes every known
+API gotcha:
+
+```python
+import sys, os
+sys.path.insert(0, os.path.expanduser("~/.claude/skills/homebox-add"))
+from homebox import get, search, by_asset, create, update, attach, verify, \
+                    location_id, item_type_id
+```
+
+`homebox.py` must stay in the same folder as this SKILL.md.
+
+### 6. Attach receipt and photo
+
+Receipt as `type=receipt`. Photo as `type=photo` with `primary=true`. Exactly one
+primary photo per item.
+
+### 7. Verify, then report
+
+Re-read the item and confirm: the fields hold the intended values, `assetId` is
+unchanged, the `name` is byte-identical to what you wrote, and both attachments
+are present with the right type and primary flag. Report the result plainly; if
+something failed, say so with the output.
+
+## Field rules
+
+Consistent conventions keep the database searchable; match these exactly.
+
+| Field | Rule |
+|---|---|
+| `name` | `<Make> <Model> <short description>`, e.g. `DeWalt DCE512B 8-in Jobsite Fan`. Include the variant when the model alone is ambiguous. |
+| `manufacturer` | The actual maker. Not the retailer, not the Amazon seller, not the firmware. |
+| `modelNumber` | Manufacturer model or retail SKU. Prefer the number on the device or box over a marketing name (`EA9300`, not `AC4000`). |
+| `serialNumber` | Only from a device label, box label, or receipt. **Never guess.** Leave blank if unknown and note in `notes` that it is pending. A blank is honest; a wrong serial is worse than nothing. |
+| `purchasePrice` | What was **actually paid**, after discounts and coupons. Not list price, not the total with tax. |
+| `purchaseDate` | The **order date**. Not the ship or delivery date. |
+| `purchaseFrom` | The retailer. |
+| `description` | What it is, in a sentence. Include what is and is not in the box (bare tool, no battery). |
+| `notes` | Everything the fields cannot hold: order number, list price, discount, total billed with tax, UPC, useful specs, and any pending-serial note. |
+
+**Multi-item orders:** give each item its own line price. Never fold an
+accessory's cost into the main item. Attach the same receipt to each and note
+what else was on the order.
+
+**Items no longer owned:** fill `soldDate`, `soldTo`, `soldPrice`, `soldNotes`,
+then set `archived: true`. Never delete.
+
+## API gotchas
+
+1. **PUT silently clears `assetId`** if omitted. Always include it; assert it survived.
+2. **Decode responses as UTF-8 explicitly.** `subprocess.run(..., text=True)` on
+   Windows uses cp1252 and double-encodes non-ASCII on write-back (`°` → `Â°`).
+   Capture bytes, call `.decode("utf-8")`.
+3. **Verify names, not just changed fields** — the encoding bug is otherwise invisible.
+4. **Empty dates return `0001-01-01...`.** Treat any `0001` prefix as empty.
+5. **`POST /entities` accepts only four fields.** Everything else is a follow-up PUT.
+6. **Archived items are excluded from `GET /entities`.** Use `?includeArchived=true`
+   before concluding something was deleted.
+7. **Never overwrite a populated field** without putting the old value in `notes`
+   with a reason.
+
+## Connection
+
+- Base: `http://192.168.1.100:3100/api/v1` (edit to your instance; see README)
+- Auth: `Authorization: Bearer $(cat ~/.claude/homebox.key)`
+- Never paste the key into a script, note, commit, or chat message.
+- On 401, the key is wrong or expired: generate a new one in the Homebox web UI
+  and update `~/.claude/homebox.key`.
+
+Homebox v0.26 renamed `/items` to `/entities`. Any `/api/v1/items` reference is
+stale and will 404. On older versions, substitute `/items` for `/entities`.
