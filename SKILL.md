@@ -122,12 +122,22 @@ Consistent conventions keep the database searchable; match these exactly.
 | `purchasePrice` | What was **actually paid**, after discounts and coupons. Not list price, not the total with tax. |
 | `purchaseDate` | The **order date**. Not the ship or delivery date. |
 | `purchaseFrom` | The retailer. |
+| `warrantyExpires` | **Derive it; do not leave it blank** just because no receipt prints an expiry date. Add the term to `purchaseDate`. Where a vendor warranty and an extended plan overlap, record the **longer** one — it is the date that answers "am I still covered". |
+| `warrantyDetails` | Every coverage in full, each with its own explicit expiry date, so the single `warrantyExpires` value cannot mislead. Say which coverage it was taken from. |
 | `description` | What it is, in a sentence. Include what is and is not in the box (bare tool, no battery). |
 | `notes` | Everything the fields cannot hold: order number, list price, discount, total billed with tax, UPC, useful specs, and any pending-serial note. |
 
 **Multi-item orders:** give each item its own line price. Never fold an
 accessory's cost into the main item. Attach the same receipt to each and note
 what else was on the order.
+
+**Warranties:** an extended plan on the receipt is a service contract, not a
+second physical object — put it in `warrantyDetails` with its price in `notes`,
+do not inventory it separately. Check whether its term runs from the purchase
+date or only starts once the vendor warranty lapses; that moves the expiry by
+the length of the vendor term, and receipts rarely say which. State the
+assumption you used. A lifetime warranty sets `lifetimeWarranty: true` and
+leaves `warrantyExpires` blank.
 
 **Items no longer owned:** fill `soldDate`, `soldTo`, `soldPrice`, `soldNotes`,
 then set `archived: true`. Never delete.
