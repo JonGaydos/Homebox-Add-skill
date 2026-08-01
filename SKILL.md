@@ -60,14 +60,20 @@ Do not silently create a duplicate.
 
 ### 3. Pick a location
 
-Use the existing location tree; list it or ask the user where the item lives.
-Do not invent a new location for one item. Get a location ID by reading it off
-any item already stored there:
+Use the existing location tree; list it and ask the user where the item lives.
+Do not invent a new location for one item.
 
 ```bash
 curl -s -H "Authorization: Bearer $KEY" \
-  "http://192.168.1.100:3100/api/v1/assets/<any-existing-asset-id>" | python -c "import json,sys; print(json.load(sys.stdin)['items'][0]['parent'])"
+  "http://192.168.1.100:3100/api/v1/entities/tree"
 ```
+
+Or from Python, `locations()` returns `[(name, id), ...]` and
+`location_by_name("Office")` resolves one directly. Note that `GET /entities`
+returns **items only** and has no entity-type filter — the tree is the only way
+to enumerate locations, and it is what to use on an inventory with no items yet.
+`location_id(asset_id)` reads a location off an existing neighbour, which only
+works once something is already stored there.
 
 ### 4. Source a product photo
 
@@ -92,7 +98,7 @@ API gotcha:
 import sys, os
 sys.path.insert(0, os.path.expanduser("~/.claude/skills/homebox-add"))
 from homebox import get, search, by_asset, create, update, attach, verify, \
-                    location_id, item_type_id
+                    locations, location_by_name, location_id, item_type_id
 ```
 
 `homebox.py` must stay in the same folder as this SKILL.md.
