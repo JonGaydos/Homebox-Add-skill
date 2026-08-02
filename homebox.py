@@ -52,9 +52,25 @@ def location_id(known_asset_id):
     return get(f"/entities/{by_asset(known_asset_id)}")["parent"]["id"]
 
 
+def locations():
+    """All locations as {id, name, parent} dicts, from the location tree.
+
+    Works on an empty database. The entityTypeId query filter on /entities
+    is silently ignored (gotcha 9), so the tree endpoint is the only way.
+    """
+    out = []
+    def walk(nodes, parent=None):
+        for n in nodes:
+            if n.get("type") == "location":
+                out.append({"id": n["id"], "name": n["name"], "parent": parent})
+            walk(n.get("children") or [], n["name"])
+    walk(get("/entities/tree"))
+    return out
+
+
 KEEP = ["name", "description", "quantity", "assetId", "serialNumber", "modelNumber",
         "manufacturer", "purchasePrice", "purchaseDate", "purchaseFrom", "insured",
-        "archived", "lifetimeWarranty", "warrantyDetails", "notes",
+        "archived", "lifetimeWarranty", "warrantyDetails", "warrantyExpires", "notes",
         "soldDate", "soldTo", "soldPrice", "soldNotes"]
 
 
@@ -68,6 +84,10 @@ def update(eid, changes):
             v = None                                  # gotcha 4: empty-date sentinel
         if v not in (None, ""):
             body[k] = v
+    if d.get("tags"):                     # gotcha 8: GET gives objects, PUT wants ids
+        body["tagIds"] = [t["id"] for t in d["tags"]]
+    if d.get("fields"):                   # custom fields are wiped unless re-sent
+        body["fields"] = d["fields"]
     body.update(changes)
     out = json.loads(curl(["-X", "PUT", "-H", "Content-Type: application/json",
                            "-d", json.dumps(body), f"{BASE}/entities/{eid}"]))

@@ -33,13 +33,17 @@ ls -t ~/Downloads/*.pdf ~/Downloads/*.jpg ~/Downloads/*.png 2>/dev/null | head -
 Then confirm the file you picked matches what the user described before using it.
 Never assume the newest download is the right one without checking its contents.
 
+When several files arrive at once, group them before doing anything else:
+decide which receipt belongs to which photo and which item, reading each file
+to confirm the pairing.
+
 ## Procedure
 
 ### 1. Extract what you can
 
 Read every attachment with the Read tool. PDFs and images both render. Pull:
 model number, serial, price actually paid, order date, vendor, order number,
-UPC, and variant details (size, colour, capacity).
+UPC, variant details (size, colour, capacity), and any stated warranty term.
 
 If a product URL is given, fetch it for the model number and specs. If no
 product URL is given, search the web for the extracted model number to confirm
@@ -54,25 +58,31 @@ curl -s -H "Authorization: Bearer $KEY" \
   "http://192.168.1.100:3100/api/v1/entities?q=<model-or-name>"
 ```
 
-Search the **model number**, not just the name. If a plausible match exists, stop
+Search the **model number**, then run a second query on the most distinctive
+name tokens (brand plus product word); near-duplicates often differ in spacing
+or punctuation, so a single exact query is not enough. If a plausible match exists, stop
 and tell the user what you found. Ask whether to update it or add a second unit.
 Do not silently create a duplicate.
 
 ### 3. Pick a location
 
-Use the existing location tree; list it or ask the user where the item lives.
-Do not invent a new location for one item. Get a location ID by reading it off
-any item already stored there:
+List the location tree and pick from it, or ask the user where the item lives.
+Use the `locations()` helper in homebox.py (see step 5), or:
 
 ```bash
 curl -s -H "Authorization: Bearer $KEY" \
-  "http://192.168.1.100:3100/api/v1/assets/<any-existing-asset-id>" | python -c "import json,sys; print(json.load(sys.stdin)['items'][0]['parent'])"
+  "http://192.168.1.100:3100/api/v1/entities/tree"
 ```
+
+Locations are the nodes with `"type": "location"`. This works on a fresh,
+empty database too. Do not invent a new location for one item; if the database
+has no locations at all, ask the user what to create, then create it with the
+location entity type (`GET /entity-types`, the one with `isLocation: true`).
 
 ### 4. Source a product photo
 
-Unless the user attached a usable photo of the actual item, find an official
-product render. Manufacturer CDNs are most reliable; some retailers return 403
+A photo of the actual item beats a stock render; if the user attached a usable
+one, make it the primary photo. Otherwise find an official product render. Manufacturer CDNs are most reliable; some retailers return 403
 to automated fetches. For anything non-trivial, dispatch a subagent to find and
 verify it.
 
@@ -92,7 +102,7 @@ API gotcha:
 import sys, os
 sys.path.insert(0, os.path.expanduser("~/.claude/skills/homebox-add"))
 from homebox import get, search, by_asset, create, update, attach, verify, \
-                    location_id, item_type_id
+                    location_id, item_type_id, locations
 ```
 
 `homebox.py` must stay in the same folder as this SKILL.md.
@@ -109,6 +119,9 @@ unchanged, the `name` is byte-identical to what you wrote, and both attachments
 are present with the right type and primary flag. Report the result plainly; if
 something failed, say so with the output.
 
+If the user wants the source files cleaned out of Downloads afterwards, delete
+them only once this verification has passed, never before.
+
 ## Field rules
 
 Consistent conventions keep the database searchable; match these exactly.
@@ -122,6 +135,7 @@ Consistent conventions keep the database searchable; match these exactly.
 | `purchasePrice` | What was **actually paid**, after discounts and coupons. Not list price, not the total with tax. |
 | `purchaseDate` | The **order date**. Not the ship or delivery date. |
 | `purchaseFrom` | The retailer. |
+| `warrantyExpires` | Only when the receipt or product page states a warranty term: purchase date plus that term. Put the term itself in `warrantyDetails`. |
 | `description` | What it is, in a sentence. Include what is and is not in the box (bare tool, no battery). |
 | `notes` | Everything the fields cannot hold: order number, list price, discount, total billed with tax, UPC, useful specs, and any pending-serial note. |
 
@@ -145,6 +159,11 @@ then set `archived: true`. Never delete.
    before concluding something was deleted.
 7. **Never overwrite a populated field** without putting the old value in `notes`
    with a reason.
+8. **PUT is a full replace, and tags/custom fields need translation.** GET
+   returns `tags` as objects but PUT wants `tagIds`; custom `fields` must be
+   re-sent verbatim or they are wiped. `update()` in homebox.py handles both.
+9. **The `entityTypeId` query filter on `/entities` is silently ignored.** To
+   list locations, use `/entities/tree` (nodes with `"type": "location"`).
 
 ## Connection
 
