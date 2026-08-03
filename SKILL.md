@@ -159,9 +159,17 @@ then set `archived: true`. Never delete.
    before concluding something was deleted.
 7. **Never overwrite a populated field** without putting the old value in `notes`
    with a reason.
-8. **PUT is a full replace, and tags/custom fields need translation.** GET
-   returns `tags` as objects but PUT wants `tagIds`; custom `fields` must be
-   re-sent verbatim or they are wiped. `update()` in homebox.py handles both.
+8. **PUT is a full replace: anything omitted is deleted, not left alone.** `assetId`
+   (gotcha 1) is one instance of a general rule. `update()` rebuilds the body from
+   `KEEP`, so a field missing from that list survives the write that sets it and is
+   then blanked by the *next* update to the item. `KEEP` covers every scalar
+   `repo.EntityUpdate` accepts in `/swagger/doc.json`; re-diff it if your Homebox
+   version differs. Two fields cannot round-trip by name and are handled explicitly
+   in `update()` — GET returns `tags` as objects while PUT wants `tagIds`, and custom
+   `fields` has no `KEEP` entry at all. Both are wiped by omission, along with
+   `syncChildEntityLocations`. `entityTypeId` is the one omission the server
+   tolerates. When adding a field, extend `KEEP` and check the GET name matches the
+   PUT name.
 9. **The `entityTypeId` query filter on `/entities` is silently ignored.** To
    list locations, use `/entities/tree` (nodes with `"type": "location"`).
 
