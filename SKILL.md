@@ -66,18 +66,24 @@ Do not silently create a duplicate.
 
 ### 3. Pick a location
 
-List the location tree and pick from it, or ask the user where the item lives.
-Use the `locations()` helper in homebox.py (see step 5), or:
+Use the existing location tree; list it and ask the user where the item lives.
+Do not invent a new location for one item.
 
 ```bash
 curl -s -H "Authorization: Bearer $KEY" \
   "http://192.168.1.100:3100/api/v1/entities/tree"
 ```
 
-Locations are the nodes with `"type": "location"`. This works on a fresh,
-empty database too. Do not invent a new location for one item; if the database
-has no locations at all, ask the user what to create, then create it with the
-location entity type (`GET /entity-types`, the one with `isLocation: true`).
+Or from Python, `locations()` returns `[(name, id), ...]` and
+`location_by_name("Office")` resolves one directly. Note that `GET /entities`
+returns **items only** and has no entity-type filter — the tree is the only way
+to enumerate locations, and it is what to use on an inventory with no items yet.
+`location_id(asset_id)` reads a location off an existing neighbour, which only
+works once something is already stored there.
+
+If the database has no locations at all (brand-new install), ask the user what
+location to create first, then create it with the location entity type
+(`GET /entity-types`, the one with `isLocation: true`).
 
 ### 4. Source a product photo
 
@@ -102,7 +108,7 @@ API gotcha:
 import sys, os
 sys.path.insert(0, os.path.expanduser("~/.claude/skills/homebox-add"))
 from homebox import get, search, by_asset, create, update, attach, verify, \
-                    location_id, item_type_id, locations
+                    locations, location_by_name, location_id, item_type_id
 ```
 
 `homebox.py` must stay in the same folder as this SKILL.md.
