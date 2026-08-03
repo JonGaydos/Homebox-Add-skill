@@ -141,7 +141,7 @@ Consistent conventions keep the database searchable; match these exactly.
 | `purchasePrice` | What was **actually paid**, after discounts and coupons. Not list price, not the total with tax. |
 | `purchaseDate` | The **order date**. Not the ship or delivery date. |
 | `purchaseFrom` | The retailer. |
-| `warrantyExpires` | **Derive it; do not leave it blank** just because no receipt prints an expiry date. Add the term to `purchaseDate`. Where a vendor warranty and an extended plan overlap, record the **longer** one — it is the date that answers "am I still covered". |
+| `warrantyExpires` | **Derive it; do not leave it blank** just because no receipt prints an expiry date. Add the term to `purchaseDate`. Where a vendor warranty and an extended plan overlap, record the **longer** one — it is the date that answers "am I still covered". If no term is stated anywhere (receipt, product page, manufacturer site), leave it blank rather than invent one. |
 | `warrantyDetails` | Every coverage in full, each with its own explicit expiry date, so the single `warrantyExpires` value cannot mislead. Say which coverage it was taken from. |
 | `description` | What it is, in a sentence. Include what is and is not in the box (bare tool, no battery). |
 | `notes` | Everything the fields cannot hold: order number, list price, discount, total billed with tax, UPC, useful specs, and any pending-serial note. |
@@ -185,8 +185,9 @@ then set `archived: true`. Never delete.
    `syncChildEntityLocations`. `entityTypeId` is the one omission the server
    tolerates. When adding a field, extend `KEEP` and check the GET name matches the
    PUT name.
-9. **The `entityTypeId` query filter on `/entities` is silently ignored.** To
-   list locations, use `/entities/tree` (nodes with `"type": "location"`).
+9. **`GET /entities` returns items only**, and its `entityTypeId` query filter
+   is silently ignored. To list locations, use `/entities/tree` (nodes with
+   `"type": "location"`).
 
 ## Connection
 
