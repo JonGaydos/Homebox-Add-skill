@@ -61,8 +61,14 @@ curl -s -H "Authorization: Bearer $KEY" \
 Search the **model number**, then run a second query on the most distinctive
 name tokens (brand plus product word); near-duplicates often differ in spacing
 or punctuation, so a single exact query is not enough. If a plausible match exists, stop
-and tell the user what you found. Ask whether to update it or add a second unit.
-Do not silently create a duplicate.
+and tell the user what you found. Ask whether to attach the new files to the
+existing item, update that item, or add a second unit. Do not silently create a
+duplicate.
+
+Attaching is the common case and the easy one to miss: the input is often just a
+photo of something already inventoried, so nothing needs creating. Use
+`attach(eid, ...)` against the existing entity, with `by_asset("000-009")` for
+its id.
 
 ### 3. Pick a location
 
