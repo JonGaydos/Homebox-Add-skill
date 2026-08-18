@@ -95,6 +95,14 @@ verify it.
 **View the image with the Read tool before uploading.** Confirm it is the right
 product, variant, and colour. Wrong-variant stock photos are a recurring problem.
 
+**Don't attach a label that shows credentials.** Router and modem labels usually
+print the default Wi-Fi passphrase or admin password, next to a QR code holding
+the same thing. Blurring the text doesn't help, since the QR still has it, and
+you can't tell what a QR holds without decoding it. Read the serial, MAC and
+model off the label into the fields, then leave the file unattached and say you
+skipped it. Box labels are normally fine, but they often don't show the serial,
+so you may need both.
+
 ### 5. Create, then fill
 
 `POST /entities` accepts only `name`, `entityTypeId`, `parentId`, `quantity`.
@@ -137,7 +145,7 @@ Consistent conventions keep the database searchable; match these exactly.
 | `name` | `<Make> <Model> <short description>`, e.g. `DeWalt DCE512B 8-in Jobsite Fan`. Include the variant when the model alone is ambiguous. |
 | `manufacturer` | The actual maker. Not the retailer, not the Amazon seller, not the firmware. |
 | `modelNumber` | Manufacturer model or retail SKU. Prefer the number on the device or box over a marketing name (`EA9300`, not `AC4000`). |
-| `serialNumber` | Only from a device label, box label, or receipt. **Never guess.** Leave blank if unknown and note in `notes` that it is pending. A blank is honest; a wrong serial is worse than nothing. |
+| `serialNumber` | Only from a device label, box label, or receipt (read the label, don't attach it, see step 4). **Never guess.** Leave blank if unknown and note in `notes` that it is pending. A blank is honest; a wrong serial is worse than nothing. |
 | `purchasePrice` | What was **actually paid**, after discounts and coupons. Not list price, not the total with tax. |
 | `purchaseDate` | The **order date**. Not the ship or delivery date. |
 | `purchaseFrom` | The retailer. |
