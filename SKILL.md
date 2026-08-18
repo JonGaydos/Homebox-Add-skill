@@ -64,6 +64,17 @@ or punctuation, so a single exact query is not enough. If a plausible match exis
 and tell the user what you found. Ask whether to update it or add a second unit.
 Do not silently create a duplicate.
 
+The reason one query is not enough: **`q=` matches a contiguous substring, not a
+set of words.** Against an item named `Acme AC-9000 Whisper 2 AX6000 Wi-Fi 6
+Router`, each of `AC-9000`, `Acme`, `AX6000` and `Whisper 2` returns it, while
+`Acme router` and `wireless router` return nothing. Both of those words are in
+the name, they just are not adjacent.
+
+So prefer several single-token searches over one phrase: the model number first,
+then the manufacturer, then a distinctive word from the product name. A phrase
+copied off a box label is the usual miss, and a single zero-result search means
+very little on its own.
+
 ### 3. Pick a location
 
 Use the existing location tree; list it and ask the user where the item lives.
