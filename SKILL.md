@@ -195,7 +195,11 @@ then set `archived: true`. Never delete.
 - Auth: `Authorization: Bearer $(cat ~/.claude/homebox.key)`
 - Never paste the key into a script, note, commit, or chat message.
 - On 401, the key is wrong or expired: generate a new one in the Homebox web UI
-  and update `~/.claude/homebox.key`.
+  and update `~/.claude/homebox.key`, or run `./setup-key.sh` beside this file.
+  It prompts for your Homebox login, mints a key, writes it with mode 600 and
+  checks it against `/entities` before reporting success. Credentials are read
+  without echo and passed through the environment, so they stay out of your
+  shell history and out of `ps`.
 
 Homebox v0.26 renamed `/items` to `/entities`. Any `/api/v1/items` reference is
 stale and will 404. On older versions, substitute `/items` for `/entities`.
