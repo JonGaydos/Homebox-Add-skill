@@ -188,6 +188,13 @@ then set `archived: true`. Never delete.
 9. **`GET /entities` returns items only**, and its `entityTypeId` query filter
    is silently ignored. To list locations, use `/entities/tree` (nodes with
    `"type": "location"`).
+10. **A `/` in an attachment title is truncated on upload.** The multipart POST
+    treats the title as a path and keeps only the basename, without warning:
+    `Device label - S/N, MAC` is stored as `N, MAC`, and `a/b/c` as `c`. Write
+    `S-N`, or spell it out. A `PUT /entities/{id}/attachments/{attachment_id}`
+    does *not* truncate, so that is how to repair one, but send `primary`
+    alongside `title`: omitting it sets primary back to false. `type` survives
+    omission.
 
 ## Connection
 
